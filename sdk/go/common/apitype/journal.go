@@ -30,6 +30,7 @@ const (
 	JournalEntryKindWrite            JournalEntryKind = 5
 	JournalEntryKindSecretsManager   JournalEntryKind = 6
 	JournalEntryKindRebuiltBaseState JournalEntryKind = 7
+	JournalEntryKindSnippets         JournalEntryKind = 8
 )
 
 func (k JournalEntryKind) String() string {
@@ -50,6 +51,8 @@ func (k JournalEntryKind) String() string {
 		return "secrets-manager"
 	case JournalEntryKindRebuiltBaseState:
 		return "rebuilt-base-state"
+	case JournalEntryKindSnippets:
+		return "snippets"
 	default:
 		return "invalid"
 	}
@@ -84,6 +87,8 @@ type JournalEntry struct {
 	IsRefresh bool `json:"isRefresh,omitempty"`
 	// The secrets manager associated with this journal entry, if any.
 	SecretsProvider *SecretsProvidersV1 `json:"secretsProvider,omitempty"`
+	// The complete snippet list associated with this journal entry, if any.
+	Snippets []SnippetV1 `json:"snippets,omitempty"`
 
 	// NewSnapshot is the new snapshot that this journal entry is associated with.
 	NewSnapshot *DeploymentV3 `json:"newSnapshot,omitempty"`
@@ -125,6 +130,9 @@ func (e JournalEntry) String() string {
 	}
 	if e.NewSnapshot != nil {
 		fmt.Fprintf(&sb, ", +snap")
+	}
+	if e.Snippets != nil {
+		fmt.Fprintf(&sb, ", snippets(%v)", len(e.Snippets))
 	}
 
 	return sb.String()

@@ -76,6 +76,13 @@ func SerializeJournalEntry(
 			return apitype.JournalEntry{}, fmt.Errorf("serializing new snapshot: %w", err)
 		}
 	}
+	var snippets []apitype.SnippetV1
+	if je.Snippets != nil {
+		snippets = make([]apitype.SnippetV1, len(je.Snippets))
+		for i, snippet := range je.Snippets {
+			snippets[i] = stack.SerializeSnippet(snippet)
+		}
+	}
 
 	serializedEntry := apitype.JournalEntry{
 		Version:               1,
@@ -93,6 +100,7 @@ func SerializeJournalEntry(
 		DeleteNew:             je.DeleteNew,
 		IsRefresh:             je.IsRefresh,
 		NewSnapshot:           snapshot,
+		Snippets:              snippets,
 	}
 
 	return serializedEntry, nil
@@ -221,6 +229,8 @@ func (r *JournalReplayer) Add(entry apitype.JournalEntry) error {
 		}
 
 		r.base.SecretsProviders = entry.SecretsProvider
+	case apitype.JournalEntryKindSnippets:
+		r.base.Snippets = entry.Snippets
 	case apitype.JournalEntryKindRebuiltBaseState:
 		// We need to build the snapshot from the current state here and discard the
 		// current journal entries. This happens after a refresh operation.
@@ -381,7 +391,11 @@ func (r *JournalReplayer) GenerateDeployment() (apitype.TypedDeployment, error) 
 	deployment.Resources = resources
 	deployment.PendingOperations = operations
 	deployment.Metadata = r.base.Metadata
+	deployment.Snippets = r.base.Snippets
 	deployment.Manifest = manifest.Serialize()
+	if len(deployment.Snippets) > 0 {
+		features["snippets-prototype"] = true
+	}
 
 	version := apitype.DeploymentSchemaVersionCurrent
 	if len(features) > 0 {
@@ -604,6 +618,7 @@ func NewSnapshotJournaler(
 			Resources:         make([]*resource.State, 0),
 			PendingOperations: make([]resource.Operation, 0),
 			Metadata:          baseSnap.Metadata,
+			Snippets:          baseSnap.Snippets,
 		}
 		// Copy the resources from the base snapshot to the new snapshot.
 		for _, res := range baseSnap.Resources {
